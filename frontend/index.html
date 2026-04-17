@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SkyGlass - Cinematic Weather Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            sky: { 50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e', 950: '#082f49' },
+            amber: { 50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d', 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309', 800: '#92400e', 900: '#78350f', 950: '#451a03' }
+          },
+          backdropBlur: { xs: '2px' }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    @keyframes slide-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .animate-fade-in { animation: fade-in 0.4s ease-out forwards; }
+    .animate-scale-in { animation: scale-in 0.2s ease-out forwards; }
+    .animate-slide-up { animation: slide-up 0.3s ease-out forwards; }
+    .animate-shimmer { background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+    .stagger-1 { animation-delay: 0.05s; opacity: 0; }
+    .stagger-2 { animation-delay: 0.1s; opacity: 0; }
+    .stagger-3 { animation-delay: 0.15s; opacity: 0; }
+    .stagger-4 { animation-delay: 0.2s; opacity: 0; }
+    .stagger-5 { animation-delay: 0.25s; opacity: 0; }
+    .glass { background: rgba(255,255,255,0.7); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    .dark .glass { background: rgba(15,23,42,0.7); }
+    .glass-card { background: rgba(255,255,255,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.3); }
+    .dark .glass-card { background: rgba(30,41,59,0.6); border: 1px solid rgba(255,255,255,0.05); }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sky-50 via-white to-sky-100 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950 transition-colors">
+  <div id="loading" class="fixed inset-0 z-50 flex items-center justify-center bg-white dark:bg-slate-950">
+    <div class="flex flex-col items-center gap-4">
+      <div class="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-500 rounded-full animate-spin"></div>
+      <p class="text-slate-500 dark:text-slate-400 text-sm">Loading SkyGlass...</p>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden">
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl glass-card text-slate-900 dark:text-white shadow-lg animate-slide-up">
+      <svg class="w-5 h-5 text-emerald-500 shrink-0" id="toast-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      <span class="text-sm font-medium" id="toast-msg">Action completed</span>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-40 glass border-b border-slate-200/50 dark:border-slate-800/50">
+    <div class="mx-auto max-w-6xl flex items-center justify-between px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 flex items-center justify-center shadow-lg shadow-sky-500/30">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+        </div>
+        <span class="text-xl font-bold bg-gradient-to-r from-sky-600 to-sky-400 dark:from-sky-400 dark:to-sky-300 bg-clip-text text-transparent">SkyGlass</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="unit-toggle" class="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors" title="Toggle C/F">°C</button>
+        <button id="dark-toggle" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-all">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6">
+    <div class="mb-8 animate-fade-in">
+      <div class="relative max-w-md mx-auto">
+        <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input type="text" id="city-search" placeholder="Search for a city..." class="w-full pl-12 pr-4 py-3 rounded-2xl glass-card text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500 transition-all shadow-sm">
+        <div id="autocomplete" class="absolute top-full left-0 right-0 mt-2 rounded-xl glass-card shadow-xl overflow-hidden hidden z-30"></div>
+      </div>
+    </div>
+
+    <div id="city-header" class="text-center mb-6 animate-fade-in stagger-1">
+      <h1 id="city-name" class="text-3xl font-bold text-slate-900 dark:text-white">Loading...</h1>
+      <p id="city-location" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Detecting your location</p>
+    </div>
+
+    <div class="relative rounded-3xl overflow-hidden mb-8 animate-fade-in stagger-2" style="height: 320px;">
+      <canvas id="weather-canvas" class="absolute inset-0 w-full h-full"></canvas>
+      <div class="absolute inset-0 glass flex items-center justify-center p-8">
+        <div id="hero-content" class="text-center z-10">
+          <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-amber-400/20 mb-4 shadow-lg shadow-amber-400/30">
+            <span id="weather-icon" class="text-5xl">☀️</span>
+          </div>
+          <div class="flex items-start justify-center gap-2">
+            <span id="current-temp" class="text-7xl font-bold text-slate-900 dark:text-white tracking-tight">--</span>
+            <span id="temp-unit" class="text-2xl text-slate-500 dark:text-slate-400 mt-2">°C</span>
+          </div>
+          <p id="weather-desc" class="text-lg text-slate-600 dark:text-slate-300 mt-2 font-medium">Loading weather data...</p>
+          <button id="add-favorite-btn" class="mt-4 px-4 py-2 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-sm font-medium transition-all shadow-lg shadow-sky-500/30 active:scale-95">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+              Add to Favorites
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="stats-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 animate-fade-in stagger-3">
+      <div class="glass-card rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Feels Like</p>
+        <p id="feels-like" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--°</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Humidity</p>
+        <p id="humidity" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--%</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">Wind</p>
+        <p id="wind" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">-- km/h</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">UV Index</p>
+        <p id="uv-index" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">--</p>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-3xl p-6 mb-8 animate-fade-in stagger-4">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Sun Movement</h2>
+      <div id="sun-arc-container" class="relative h-32 w-full">
+        <svg id="sun-arc" viewBox="0 0 400 100" class="w-full h-full"></svg>
+      </div>
+      <div class="flex justify-between mt-4 text-sm">
+        <div class="text-center">
+          <p class="text-slate-500 dark:text-slate-400">Sunrise</p>
+          <p id="sunrise-time" class="font-semibold text-slate-900 dark:text-white">--:--</p>
+        </div>
+        <div class="text-center">
+          <p class="text-slate-500 dark:text-slate-400">Sunset</p>
+          <p id="sunset-time" class="font-semibold text-slate-900 dark:text-white">--:--</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mb-8 animate-fade-in stagger-5">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">24-Hour Forecast</h2>
+      <div id="hourly-container" class="flex gap-3 overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide"></div>
+    </div>
+
+    <div class="mb-8">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">5-Day Forecast</h2>
+      <div id="forecast-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4"></div>
+    </div>
+
+    <div class="glass-card rounded-3xl p-6 mb-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Favorite Cities</h2>
+        <span id="favorites-count" class="px-2 py-1 rounded-full bg-sky-100 dark:bg-sky-900 text-sky-600 dark:text-sky-300 text-xs font-medium">0 saved</span>
+      </div>
+      <div id="favorites-container" class="space-y-2"></div>
+      <div id="favorites-empty" class="text-center py-8">
+        <div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+        </div>
+        <p class="text-sm text-slate-500 dark:text-slate-400">No favorite cities yet</p>
+        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Search and add cities to quickly access their weather</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-200/50 dark:border-slate-800/50 glass mt-8">
+    <div class="mx-auto max-w-6xl px-4 py-6 text-center">
+      <p class="text-sm text-slate-500 dark:text-slate-400">Powered by <a href="https://open-meteo.com/" target="_blank" class="text-sky-500 hover:text-sky-600 dark:text-sky-400 transition-colors">Open-Meteo</a> API</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+  <script src="weather-animations.js"></script>
+  <script src="sun-arc.js"></script>
+  <script src="ui-components.js"></script>
+</body>
+</html>
